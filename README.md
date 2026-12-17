@@ -36,10 +36,10 @@
 
 | 组件 | 上游仓库 | 基线提交 |
 |---|---|---|
-| AzerothCore (fork) | `mod-playerbots/azerothcore-wotlk` | `45aabaa6` (2026-11-30) |
-| mod-playerbots | `mod-playerbots/mod-playerbots` | `405f8119` (2026-11-05) |
+| AzerothCore (fork) | `mod-playerbots/azerothcore-wotlk` | `020e207d7` (2026-12-15) |
+| mod-playerbots | `mod-playerbots/mod-playerbots` | `43b4ac64` (2026-12-15) |
 
-**本项目改动**：核心 10 文件 / +44 −14，mod-playerbots 23 文件 / +633 −47。
+**本项目改动**：核心 10 文件 / +44 −14，mod-playerbots 23 文件 / +614 −46。
 
 **当前启用模块（6 个）**：`mod-playerbots`、`mod-ale`、`mod-ah-bot`、`mod-autobalance`、`mod-transmog`、`mod-individual-progression`。
 旧版中的另外 7 个模块（challenge-modes、dungeon-clear、improved-bank、item-upgrade、npc-beastmaster、player-bot-level-brackets、random-enchants）已停用，相关配置移至服务端 `configs/modules/_disabled_unused/`。

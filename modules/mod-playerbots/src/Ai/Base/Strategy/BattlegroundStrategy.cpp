@@ -102,12 +102,12 @@ void WarsongStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
                                                            NextAction("bg wsg approach", ACTION_EMERGENCY + 0.3f),
                                                            NextAction("bg wsg corridor", ACTION_EMERGENCY + 0.2f),
                                                            NextAction("bg wsg direct", ACTION_EMERGENCY + 0.1f)}));
-    triggers.push_back(new TriggerNode("timer bg", {NextAction("bg reset objective force", ACTION_EMERGENCY)}));
+    triggers.push_back(new TriggerNode("timer bg", { NextAction("bg reset objective force", ACTION_EMERGENCY)}));
     // === PvP flag carrier combat enhancements ===
     // Use trinkets when carrying flag (speed/defensive trinkets)
-    triggers.push_back(new TriggerNode("player has flag", {NextAction("use trinket", ACTION_RAID + 2.0f)}));
+    triggers.push_back(new TriggerNode("player has flag", { NextAction("use trinket", ACTION_RAID + 2.0f)}));
     // Flee when low HP and carrying flag
-    triggers.push_back(new TriggerNode("player has flag", {NextAction("flee", ACTION_RAID)}));
+    triggers.push_back(new TriggerNode("player has flag", { NextAction("flee", ACTION_RAID)}));
     // === End PvP flag carrier enhancements ===
 }
 

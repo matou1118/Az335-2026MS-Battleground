@@ -571,6 +571,7 @@ bool PlayerbotAIConfig::Initialize()
     BotCheats.clear();
     LoadListString<std::vector<std::string>>(sConfigMgr->GetOption<std::string>("Playerbots.BotCheats", "food,taxi,raid"),
                                              BotCheats);
+    LOG_INFO("server.loading", ">> [phase] TalentSpec parse: {} ms", uint32(getMSTime() - talentSpecT));
 
     BotCheatMask = 0;
 

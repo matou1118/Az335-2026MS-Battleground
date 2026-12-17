@@ -496,7 +496,6 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
             engine->addStrategiesNoInit("boost", "racials", "chat", "default", "aoe", "potions", "cast time", "dps assist", nullptr);
 
         engine->removeStrategy("custom::say", false);
-
         // Keep flee for caster/ranged classes so they can kite melee enemies in battlegrounds.
         // Remove it only for melee classes where standing and fighting is preferable.
         uint8 classId = player->getClass();

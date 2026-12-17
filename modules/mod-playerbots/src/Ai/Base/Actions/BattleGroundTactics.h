@@ -187,18 +187,6 @@ private:
     uint32 getPlayersInArea(TeamId teamId, Position point, float range, bool combat = true);
     bool IsLockedInsideKeep();
 
-    // Dynamic role assignment. "bg role" is a urand(0,9) roll taken once on entry
-    // and then used as a gate for almost every decision (role < 1 defends in AV,
-    // role < 5 in AB/EY, role < 4 in WS). That makes defending a lottery: AV's
-    // dynamic defence can only ever fire for one bot in ten, which is why nobody
-    // holds a graveyard. countFriendlyNear() replaces the roll with a question
-    // the current state can answer - "are we already thin here?" - so a bot
-    // joins the defence exactly when its neighbours are not.
-    uint32 countFriendlyNear(Position point, float range, bool combat = true);
-    // True when this bot should pull back to guard, because the threatened spot
-    // is already short of friends compared to the attackers it faces.
-    bool shouldReinforce(Position point, float range, uint32 minEnemies, uint32 maxFriendlies);
-
 protected:
     WsgRouteState& _wsgState;
     BattleBotPath*& _wsgPath;
@@ -224,6 +212,17 @@ protected:
     bool& _wsgReverse;
     bool& _wsgApproachReverse;
     bool& _wsgCarrying;
+    // Dynamic role assignment. "bg role" is a urand(0,9) roll taken once on entry
+    // and then used as a gate for almost every decision (role < 1 defends in AV,
+    // role < 5 in AB/EY, role < 4 in WS). That makes defending a lottery: AV's
+    // dynamic defence can only ever fire for one bot in ten, which is why nobody
+    // holds a graveyard. countFriendlyNear() replaces the roll with a question
+    // the current state can answer - "are we already thin here?" - so a bot
+    // joins the defence exactly when its neighbours are not.
+    uint32 countFriendlyNear(Position point, float range, bool combat = true);
+    // True when this bot should pull back to guard, because the threatened spot
+    // is already short of friends compared to the attackers it faces.
+    bool shouldReinforce(Position point, float range, uint32 minEnemies, uint32 maxFriendlies);
 };
 
 class WsgObjectiveRefreshAction : public BGTactics

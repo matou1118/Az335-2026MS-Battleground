@@ -24,6 +24,7 @@
 #include "ScriptedCreature.h"
 #include "Spell.h"
 #include "SpellAuras.h"
+#include "SpellHistory.h"
 #include "SpellMgr.h"
 #include "SpellScript.h"
 #include "SpellScriptLoader.h"
@@ -1096,7 +1097,20 @@ struct boss_yoggsaron_guardian_of_ys : public ScriptedAI
     {
         scheduler.CancelAll();
         _dying = false;
-        me->SetInCombatWithZone();
+        me->SetReactState(REACT_PASSIVE);
+
+        // Plain scheduler task: a unique timed event would stay latched after an evade and never re-arm
+        scheduler.Schedule(1s, [this](TaskContext /*context*/)
+        {
+            me->SetReactState(REACT_AGGRESSIVE);
+            me->SetInCombatWithZone();
+            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0))
+            {
+                // Zone combat gives every player equal threat; lead with the random pick so it keeps the guardian
+                me->AddThreat(target, 1.0f);
+                AttackStart(target);
+            }
+        });
 
         ScheduleTimedEvent(8s, [this]
         {
@@ -2686,11 +2700,11 @@ class spell_yogg_saron_protective_gaze_aura : public AuraScript
     void Absorb(AuraEffect* /*aurEff*/, DamageInfo& dmgInfo, uint32& absorbAmount)
     {
         Unit* target = GetTarget();
-        if (dmgInfo.GetDamage() < target->GetHealth() || !GetCaster() || GetCaster()->ToCreature()->HasSpellCooldown(SPELL_HODIR_FLASH_FREEZE))
+        if (dmgInfo.GetDamage() < target->GetHealth() || !GetCaster() || GetCaster()->ToCreature()->GetSpellHistory()->HasCooldown(SPELL_HODIR_FLASH_FREEZE))
             return;
 
         target->CastSpell(target, SPELL_HODIR_FLASH_FREEZE, true);
-        GetCaster()->AddSpellCooldown(SPELL_HODIR_FLASH_FREEZE, 0, 0);
+        GetCaster()->GetSpellHistory()->StartCooldown(sSpellMgr->AssertSpellInfo(SPELL_HODIR_FLASH_FREEZE), 0);
         absorbAmount = dmgInfo.GetDamage();
     }
 

@@ -1,7 +1,7 @@
 # 第三方组件与授权声明 / NOTICE
 
 **码头哥 2026 MS 战场版 (Matou 2026 MS Battleground Edition)**
-版本 2026.12 · 更新日期 2026-12-02
+版本 2026.12.1 · 更新日期 2026-12-17
 
 ---
 
@@ -12,10 +12,10 @@
 
 | 组件 | 仓库 | 基线提交 |
 |---|---|---|
-| AzerothCore (fork) | `https://github.com/mod-playerbots/azerothcore-wotlk.git` | `45aabaa60ce2ec7f545a01ca5f5cc85ebcc958b8` |
-| mod-playerbots | `https://github.com/mod-playerbots/mod-playerbots.git` | `405f81196161017eebae3ee7a612d786a3ed2a9d` |
+| AzerothCore (fork) | `https://github.com/mod-playerbots/azerothcore-wotlk.git` | `020e207d73eb66a1b69abce654df262aba905259` |
+| mod-playerbots | `https://github.com/mod-playerbots/mod-playerbots.git` | `43b4ac6485330712854280fb476ba8fbf5188350` |
 
-基线提交日期：2026-11-30 / 2026-11-05
+基线提交日期：2026-12-15 / 2026-12-15
 
 ---
 
