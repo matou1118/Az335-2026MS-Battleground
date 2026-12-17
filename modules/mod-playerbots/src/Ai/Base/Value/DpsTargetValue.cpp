@@ -9,18 +9,10 @@
 #include "Playerbots.h"
 #include "Strategy.h"
 
-class DpsFindTargetStrategy : public FindTargetStrategy
+class FindMaxThreatGapTargetStrategy : public FindTargetStrategy
 {
 public:
-    DpsFindTargetStrategy(PlayerbotAI* botAI) : FindTargetStrategy(botAI) {}
-
-    TargetValueExclusionType GetExclusionType() override { return TargetValueExclusionType::Dps; }
-};
-
-class FindMaxThreatGapTargetStrategy : public DpsFindTargetStrategy
-{
-public:
-    FindMaxThreatGapTargetStrategy(PlayerbotAI* botAI) : DpsFindTargetStrategy(botAI), minThreat(0) {}
+    FindMaxThreatGapTargetStrategy(PlayerbotAI* botAI) : FindTargetStrategy(botAI), minThreat(0) {}
 
     void CheckAttacker(Unit* attacker, ThreatManager* threatMgr) override
     {
@@ -50,11 +42,11 @@ protected:
 };
 
 // caster
-class CasterFindTargetSmartStrategy : public DpsFindTargetStrategy
+class CasterFindTargetSmartStrategy : public FindTargetStrategy
 {
 public:
     CasterFindTargetSmartStrategy(PlayerbotAI* botAI, float dps)
-        : DpsFindTargetStrategy(botAI), dps_(dps), targetExpectedLifeTime(1000000)
+        : FindTargetStrategy(botAI), dps_(dps), targetExpectedLifeTime(1000000)
     {
         result = nullptr;
     }
@@ -114,8 +106,8 @@ public:
     {
         float time = unit->GetHealth() / dps_;
         float dis = unit->GetDistance(botAI->GetBot());
-        float attackRange =
-            botAI->IsRanged(botAI->GetBot()) ? sPlayerbotAIConfig.spellDistance : sPlayerbotAIConfig.meleeDistance;
+        float attackRange = PlayerbotAI::IsRanged(botAI->GetBot()) ? sPlayerbotAIConfig.SpellDistance
+                                                                   : sPlayerbotAIConfig.MeleeDistance;
         attackRange += 5.0f;
         int level = dis < attackRange ? 10 : 0;
         if (time >= 5 && time <= 30)
@@ -133,11 +125,11 @@ protected:
 };
 
 // General
-class GeneralFindTargetSmartStrategy : public DpsFindTargetStrategy
+class GeneralFindTargetSmartStrategy : public FindTargetStrategy
 {
 public:
     GeneralFindTargetSmartStrategy(PlayerbotAI* botAI, float dps)
-        : DpsFindTargetStrategy(botAI), dps_(dps), targetExpectedLifeTime(1000000)
+        : FindTargetStrategy(botAI), dps_(dps), targetExpectedLifeTime(1000000)
     {
     }
 
@@ -190,8 +182,8 @@ public:
     int32_t GetIntervalLevel(Unit* unit)
     {
         float dis = unit->GetDistance(botAI->GetBot());
-        float attackRange =
-            botAI->IsRanged(botAI->GetBot()) ? sPlayerbotAIConfig.spellDistance : sPlayerbotAIConfig.meleeDistance;
+        float attackRange = PlayerbotAI::IsRanged(botAI->GetBot()) ? sPlayerbotAIConfig.SpellDistance
+                                                                   : sPlayerbotAIConfig.MeleeDistance;
         attackRange += 5.0f;
         int level = dis < attackRange ? 10 : 0;
         return level;
@@ -203,11 +195,11 @@ protected:
 };
 
 // combo
-class ComboFindTargetSmartStrategy : public DpsFindTargetStrategy
+class ComboFindTargetSmartStrategy : public FindTargetStrategy
 {
 public:
     ComboFindTargetSmartStrategy(PlayerbotAI* botAI, float dps)
-        : DpsFindTargetStrategy(botAI), dps_(dps), targetExpectedLifeTime(1000000)
+        : FindTargetStrategy(botAI), dps_(dps), targetExpectedLifeTime(1000000)
     {
     }
 
@@ -266,8 +258,8 @@ public:
     int32_t GetIntervalLevel(Unit* unit)
     {
         float dis = unit->GetDistance(botAI->GetBot());
-        float attackRange =
-            botAI->IsRanged(botAI->GetBot()) ? sPlayerbotAIConfig.spellDistance : sPlayerbotAIConfig.meleeDistance;
+        float attackRange = PlayerbotAI::IsRanged(botAI->GetBot()) ? sPlayerbotAIConfig.SpellDistance
+                                                                   : sPlayerbotAIConfig.MeleeDistance;
         attackRange += 5.0f;
         int level = dis < attackRange ? 10 : 0;
         return level;
@@ -280,8 +272,9 @@ protected:
 
 Unit* DpsTargetValue::Calculate()
 {
+    GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
     Unit* rti = RtiTargetValue::Calculate();
-    if (rti)
+    if (rti && exclusions.find(rti->GetGUID()) == exclusions.end())
         return rti;
 
     // === PvP target prioritization in battlegrounds ===
@@ -290,7 +283,7 @@ Unit* DpsTargetValue::Calculate()
         // Priority 1: Enemy flag carrier (Warsong Gulch / Eye of the Storm)
         Unit* flagCarrier = AI_VALUE(Unit*, "enemy flag carrier");
         if (flagCarrier && flagCarrier->IsAlive() &&
-            bot->IsWithinDistInMap(flagCarrier, sPlayerbotAIConfig.sightDistance))
+            bot->IsWithinDistInMap(flagCarrier, sPlayerbotAIConfig.SightDistance))
             return flagCarrier;
 
         // Priority 2 & 3: Scan attackers for enemy healers and low-HP targets
@@ -311,7 +304,7 @@ Unit* DpsTargetValue::Calculate()
                 continue;
 
             float dist = bot->GetDistance(unit);
-            if (dist > sPlayerbotAIConfig.sightDistance)
+            if (dist > sPlayerbotAIConfig.SightDistance)
                 continue;
 
             // Track nearest enemy healer (by talent spec)
@@ -331,7 +324,7 @@ Unit* DpsTargetValue::Calculate()
         }
 
         // Prefer healer if within spell range * 2, otherwise snipe low-HP target
-        if (enemyHealer && bot->IsWithinDistInMap(enemyHealer, sPlayerbotAIConfig.spellDistance * 2.0f))
+        if (enemyHealer && bot->IsWithinDistInMap(enemyHealer, sPlayerbotAIConfig.SpellDistance * 2.0f))
             return enemyHealer;
 
         if (lowHpTarget)
@@ -343,27 +336,27 @@ Unit* DpsTargetValue::Calculate()
 
     if (botAI->GetNearGroupMemberCount() > 3)
     {
-        if (botAI->IsCaster(bot))
+        if (PlayerbotAI::IsCaster(bot))
         {
             // Caster find target strategy avoids casting spells on enemies
             // with too low health to ensure the effectiveness of casting
             CasterFindTargetSmartStrategy strategy(botAI, dps);
-            return TargetValue::FindTarget(&strategy);
+            return TargetValue::FindTarget(&strategy, exclusions);
         }
-        else if (botAI->IsCombo(bot))
+        else if (PlayerbotAI::IsCombo(bot))
         {
             ComboFindTargetSmartStrategy strategy(botAI, dps);
-            return TargetValue::FindTarget(&strategy);
+            return TargetValue::FindTarget(&strategy, exclusions);
         }
     }
     GeneralFindTargetSmartStrategy strategy(botAI, dps);
-    return TargetValue::FindTarget(&strategy);
+    return TargetValue::FindTarget(&strategy, exclusions);
 }
 
-class FindMaxHpTargetStrategy : public DpsFindTargetStrategy
+class FindMaxHpTargetStrategy : public FindTargetStrategy
 {
 public:
-    FindMaxHpTargetStrategy(PlayerbotAI* botAI) : DpsFindTargetStrategy(botAI), maxHealth(0) {}
+    FindMaxHpTargetStrategy(PlayerbotAI* botAI) : FindTargetStrategy(botAI), maxHealth(0) {}
 
     void CheckAttacker(Unit* attacker, ThreatManager*) override
     {
@@ -384,10 +377,11 @@ protected:
 
 Unit* DpsAoeTargetValue::Calculate()
 {
+    GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
     Unit* rti = RtiTargetValue::Calculate();
-    if (rti)
+    if (rti && exclusions.find(rti->GetGUID()) == exclusions.end())
         return rti;
 
     FindMaxHpTargetStrategy strategy(botAI);
-    return TargetValue::FindTarget(&strategy);
+    return TargetValue::FindTarget(&strategy, exclusions);
 }

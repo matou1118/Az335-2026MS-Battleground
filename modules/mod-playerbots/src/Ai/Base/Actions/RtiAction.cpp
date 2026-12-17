@@ -8,6 +8,7 @@
 #include "Event.h"
 #include "Playerbots.h"
 #include "RtiTargetValue.h"
+#include "Strategy.h"
 
 bool RtiAction::Execute(Event event)
 {
@@ -61,20 +62,23 @@ bool MarkRtiAction::Execute(Event /*event*/)
     if (!group)
         return false;
 
-    // Battlegrounds used to bail out here, which left "rti cc target" permanently empty
-    // and therefore stopped every RTI-based CC (warlock Fear, trap-on-cc) from ever
-    // firing there. Marking is harmless - it is just a raid icon.
+    if (bot->InBattleground())
+        return false;
 
     Unit* target = nullptr;
     GuidVector attackers = botAI->GetAiObjectContext()->GetValue<GuidVector>("attackers")->Get();
+    GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
     for (ObjectGuid const guid : attackers)
     {
+        if (exclusions.find(guid) != exclusions.end())
+            continue;
+
         Unit* unit = botAI->GetUnit(guid);
         if (!unit)
             continue;
 
-        // In a battleground the enemies ARE players, so only skip players elsewhere.
-        if (unit->IsPlayer() && !bot->InBattleground())
+        // do not mark players
+        if (unit->IsPlayer())
             continue;
 
         bool marked = false;

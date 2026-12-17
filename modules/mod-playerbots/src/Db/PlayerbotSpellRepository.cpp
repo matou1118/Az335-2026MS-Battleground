@@ -5,14 +5,16 @@
  */
 
 #include "PlayerbotSpellRepository.h"
+
 #include "DBCStores.h"
 #include "DatabaseEnv.h"
 #include "Field.h"
 #include "Log.h"
 #include "ObjectMgr.h"
-#include "QueryResult.h"    // Required due to a poor implementation by AC
+#include "QueryResult.h"  // Required due to a poor implementation by AC
 #include "SpellInfo.h"
 #include "SpellMgr.h"
+
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -68,31 +70,104 @@ void PlayerbotSpellRepository::Initialize()
             _ridingSkillByMount.try_emplace(itr->second, rank);
     }
 
+    std::unordered_map<uint32, std::vector<SkillLineAbilityEntry const*>> abilitiesBySkill;
     for (uint32 j = 0; j < sSkillLineAbilityStore.GetNumRows(); ++j)
     {
-        if (SkillLineAbilityEntry const* skillLine = sSkillLineAbilityStore.LookupEntry(j))
-            skillSpells[skillLine->Spell] = skillLine;
+        SkillLineAbilityEntry const* skillLine = sSkillLineAbilityStore.LookupEntry(j);
+        if (!skillLine)
+            continue;
+
+        skillSpells[skillLine->Spell] = skillLine;
+
+        // Only linkable professions have a profession link.
+        SkillLineEntry const* skill = sSkillLineStore.LookupEntry(skillLine->SkillLine);
+        if (skill && skill->canLink)
+            abilitiesBySkill[skillLine->SkillLine].push_back(skillLine);
     }
 
-        // Fill the vendorItems cache once from the world database.
-        QueryResult results = WorldDatabase.Query("SELECT item FROM npc_vendor WHERE maxcount = 0");
-        if (results)
-        {
-            do
-            {
-                Field* fields = results->Fetch();
-                int32 entry = fields[0].Get<int32>();
-                if (entry <= 0)
-                    continue;
+    InitTradeSkillLinks(abilitiesBySkill);
 
-                vendorItems.insert(static_cast<uint32>(entry));
+    for (uint32 spellId = 0; spellId < sSpellMgr->GetSpellInfoStoreSize(); ++spellId)
+    {
+        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+        if (!spellInfo)
+            continue;
+
+        for (SpellEffectInfo const& spellEffectInfo : spellInfo->GetEffects())
+        {
+            if ((spellEffectInfo.Effect == SPELL_EFFECT_OPEN_LOCK || spellEffectInfo.Effect == SPELL_EFFECT_SKINNING) &&
+                spellEffectInfo.MiscValue)
+                _openingSpells[uint32(spellEffectInfo.MiscValue)].push_back(spellId);
+        }
+    }
+
+    // Fill the vendorItems cache once from the world database.
+    QueryResult results = WorldDatabase.Query("SELECT item FROM npc_vendor WHERE maxcount = 0");
+    if (results)
+    {
+        do
+        {
+            Field* fields = results->Fetch();
+            int32 entry = fields[0].Get<int32>();
+            if (entry <= 0)
+                continue;
+
+            vendorItems.insert(static_cast<uint32>(entry));
+        } while (results->NextRow());
+    }
+
+    LOG_DEBUG("playerbots", "ListSpellsAction: initialized caches (skillSpells={}, vendorItems={}).",
+              skillSpells.size(), vendorItems.size());
+}
+
+// The client numbers link bits in DBC file order, which the stock file sorts by MinSkillLineRank and then row ID.
+void PlayerbotSpellRepository::InitTradeSkillLinks(
+    std::unordered_map<uint32, std::vector<SkillLineAbilityEntry const*>>& abilitiesBySkill)
+{
+    for (auto& [skillId, abilities] : abilitiesBySkill)
+    {
+        std::sort(abilities.begin(), abilities.end(),
+                  [](SkillLineAbilityEntry const* lhs, SkillLineAbilityEntry const* rhs)
+                  {
+                      if (lhs->MinSkillLineRank != rhs->MinSkillLineRank)
+                          return lhs->MinSkillLineRank < rhs->MinSkillLineRank;
+                      return lhs->ID < rhs->ID;
+                  });
+
+        TradeSkillLinkData data{0, {}};
+        data.entries.reserve(abilities.size());
+        for (SkillLineAbilityEntry const* ability : abilities)
+        {
+            SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(ability->Spell);
+            if (!data.tradeSpellId && spellInfo && spellInfo->Effects[EFFECT_0].Effect == SPELL_EFFECT_TRADE_SKILL)
+                data.tradeSpellId = ability->Spell;
+
+            bool bindOnPickup = false;
+            if (spellInfo)
+            {
+                for (SpellEffectInfo const& effect : spellInfo->GetEffects())
+                {
+                    if (effect.Effect != SPELL_EFFECT_CREATE_ITEM || !effect.ItemType)
+                        continue;
+
+                    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(effect.ItemType);
+                    if (proto && proto->Bonding == BIND_WHEN_PICKED_UP)
+                        bindOnPickup = true;
+                }
             }
-            while (results->NextRow());
+
+            data.entries.push_back({ability->Spell, ability->RaceMask, ability->ClassMask, bindOnPickup});
         }
 
-        LOG_DEBUG("playerbots",
-            "ListSpellsAction: initialized caches (skillSpells={}, vendorItems={}).",
-            skillSpells.size(), vendorItems.size());
+        if (data.tradeSpellId)
+            _tradeSkillLinks.emplace(skillId, std::move(data));
+    }
+}
+
+TradeSkillLinkData const* PlayerbotSpellRepository::GetTradeSkillLinkData(uint32 skillId) const
+{
+    auto const itr = _tradeSkillLinks.find(skillId);
+    return itr != _tradeSkillLinks.end() ? &itr->second : nullptr;
 }
 
 SkillLineAbilityEntry const* PlayerbotSpellRepository::GetSkillLine(uint32 spellId) const
@@ -106,6 +181,13 @@ SkillLineAbilityEntry const* PlayerbotSpellRepository::GetSkillLine(uint32 spell
 bool PlayerbotSpellRepository::IsItemBuyable(uint32 itemId) const
 {
     return vendorItems.find(itemId) != vendorItems.end();
+}
+
+std::vector<uint32> const& PlayerbotSpellRepository::GetOpeningSpells(uint32 lockType) const
+{
+    static std::vector<uint32> const empty;
+    auto const itr = _openingSpells.find(lockType);
+    return itr != _openingSpells.end() ? itr->second : empty;
 }
 
 uint32 PlayerbotSpellRepository::GetRequiredRidingSkill(SpellInfo const* mountSpell) const

@@ -36,10 +36,13 @@
 
 | 组件 | 上游仓库 | 基线提交 |
 |---|---|---|
-| AzerothCore (fork) | `mod-playerbots/azerothcore-wotlk` | `2a2211cd` (2026-10-09) |
-| mod-playerbots | `mod-playerbots/mod-playerbots` | `037c0141` (2026-10-02) |
+| AzerothCore (fork) | `mod-playerbots/azerothcore-wotlk` | `45aabaa6` (2026-11-30) |
+| mod-playerbots | `mod-playerbots/mod-playerbots` | `405f8119` (2026-11-05) |
 
-**本项目改动**：核心 10 文件 / +38 −13，mod-playerbots 23 文件 / +651 −76。
+**本项目改动**：核心 10 文件 / +44 −14，mod-playerbots 23 文件 / +633 −47。
+
+**当前启用模块（6 个）**：`mod-playerbots`、`mod-ale`、`mod-ah-bot`、`mod-autobalance`、`mod-transmog`、`mod-individual-progression`。
+旧版中的另外 7 个模块（challenge-modes、dungeon-clear、improved-bank、item-upgrade、npc-beastmaster、player-bot-level-brackets、random-enchants）已停用，相关配置移至服务端 `configs/modules/_disabled_unused/`。
 改动明细见配套文档仓库的 [`CHANGELOG.md`](https://github.com/matou1118/Matou2026MS-Battleground/blob/main/CHANGELOG.md)。
 
 > 本仓库以**单提交快照**形式发布（上游为浅克隆，完整历史不可用）。
@@ -261,4 +264,4 @@ MySQL  →  worldserver  →  等待 8085 端口  →  authserver
 
 ---
 
-**码头哥 2026 MS 战场版** · 2026.10
+**码头哥 2026 MS 战场版** · 2026.12

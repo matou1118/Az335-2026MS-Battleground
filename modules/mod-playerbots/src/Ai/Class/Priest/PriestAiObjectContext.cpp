@@ -5,6 +5,7 @@
  */
 
 #include "PriestAiObjectContext.h"
+#include "DiscPriestStrategy.h"
 #include "GenericPriestStrategy.h"
 #include "HolyPriestStrategy.h"
 #include "NamedObjectContext.h"
@@ -52,17 +53,19 @@ class PriestCombatStrategyFactoryInternal : public NamedObjectContext<Strategy>
 public:
     PriestCombatStrategyFactoryInternal() : NamedObjectContext<Strategy>(false, true)
     {
-        creators["heal"] = &PriestCombatStrategyFactoryInternal::heal;
-        creators["shadow"] = &PriestCombatStrategyFactoryInternal::dps;
-        creators["dps"] = &PriestCombatStrategyFactoryInternal::dps;
+        creators["disc"] = &PriestCombatStrategyFactoryInternal::disc;
+        creators["heal"] = &PriestCombatStrategyFactoryInternal::disc;
+        creators["shadow"] = &PriestCombatStrategyFactoryInternal::shadow;
+        creators["dps"] = &PriestCombatStrategyFactoryInternal::shadow;
         creators["holy dps"] = &PriestCombatStrategyFactoryInternal::holy_dps;
+        creators["holy"] = &PriestCombatStrategyFactoryInternal::holy_heal;
         creators["holy heal"] = &PriestCombatStrategyFactoryInternal::holy_heal;
     }
 
 private:
-    static Strategy* heal(PlayerbotAI* botAI) { return new HealPriestStrategy(botAI); }
-    static Strategy* dps(PlayerbotAI* botAI) { return new ShadowPriestStrategy(botAI); }
-    static Strategy* holy_dps(PlayerbotAI* botAI) { return new HolyPriestStrategy(botAI); }
+    static Strategy* disc(PlayerbotAI* botAI) { return new DiscPriestStrategy(botAI); }
+    static Strategy* shadow(PlayerbotAI* botAI) { return new ShadowPriestStrategy(botAI); }
+    static Strategy* holy_dps(PlayerbotAI* botAI) { return new HolyDpsPriestStrategy(botAI); }
     static Strategy* holy_heal(PlayerbotAI* botAI) { return new HolyHealPriestStrategy(botAI); }
 };
 
@@ -88,7 +91,6 @@ public:
         creators["shadowform"] = &PriestTriggerFactoryInternal::shadowform;
         creators["vampiric embrace"] = &PriestTriggerFactoryInternal::vampiric_embrace;
         creators["power infusion"] = &PriestTriggerFactoryInternal::power_infusion;
-        creators["offensive mass dispel"] = &PriestTriggerFactoryInternal::offensive_mass_dispel;
         creators["inner focus"] = &PriestTriggerFactoryInternal::inner_focus;
         creators["shadow protection"] = &PriestTriggerFactoryInternal::shadow_protection;
         creators["shadow protection on party"] = &PriestTriggerFactoryInternal::shadow_protection_on_party;
@@ -131,7 +133,6 @@ private:
     static Trigger* divine_spirit_on_party(PlayerbotAI* botAI) { return new DivineSpiritOnPartyTrigger(botAI); }
     static Trigger* inner_fire(PlayerbotAI* botAI) { return new InnerFireTrigger(botAI); }
     static Trigger* power_infusion(PlayerbotAI* botAI) { return new PowerInfusionTrigger(botAI); }
-    static Trigger* offensive_mass_dispel(PlayerbotAI* botAI) { return new OffensiveMassDispelTrigger(botAI); }
     static Trigger* inner_focus(PlayerbotAI* botAI) { return new InnerFocusTrigger(botAI); }
     static Trigger* shadow_protection_on_party(PlayerbotAI* botAI) { return new ShadowProtectionOnPartyTrigger(botAI); }
     static Trigger* shadow_protection(PlayerbotAI* botAI) { return new ShadowProtectionTrigger(botAI); }
@@ -281,11 +282,11 @@ private:
     {
         return new CastPowerWordShieldOnPartyAction(botAI);
     }
-    static Action* power_word_shield_on_almost_full_health_below(PlayerbotAI* ai)
+    static Action* power_word_shield_on_almost_full_health_below(PlayerbotAI* botAI)
     {
-        return new CastPowerWordShieldOnAlmostFullHealthBelowAction(ai);
+        return new CastPowerWordShieldOnAlmostFullHealthBelowAction(botAI);
     }
-    static Action* power_word_shield_on_not_full(PlayerbotAI* ai) { return new CastPowerWordShieldOnNotFullAction(ai); }
+    static Action* power_word_shield_on_not_full(PlayerbotAI* botAI) { return new CastPowerWordShieldOnNotFullAction(botAI); }
     static Action* renew(PlayerbotAI* botAI) { return new CastRenewAction(botAI); }
     static Action* renew_on_party(PlayerbotAI* botAI) { return new CastRenewOnPartyAction(botAI); }
     static Action* greater_heal(PlayerbotAI* botAI) { return new CastGreaterHealAction(botAI); }
@@ -332,11 +333,11 @@ private:
     static Action* chastise(PlayerbotAI* botAI) { return new CastChastiseAction(botAI); }
     static Action* consume_magic(PlayerbotAI* botAI) { return new CastConsumeMagicAction(botAI); }
     static Action* symbol_of_hope(PlayerbotAI* botAI) { return new CastSymbolOfHopeAction(botAI); }
-    static Action* penance_on_party(PlayerbotAI* ai) { return new CastPenanceOnPartyAction(ai); }
-    static Action* hymn_of_hope(PlayerbotAI* ai) { return new CastHymnOfHopeAction(ai); }
-    static Action* divine_hymn(PlayerbotAI* ai) { return new CastDivineHymnAction(ai); }
-    static Action* mind_sear(PlayerbotAI* ai) { return new CastMindSearAction(ai); }
-    static Action* guardian_spirit_on_party(PlayerbotAI* ai) { return new CastGuardianSpiritOnPartyAction(ai); }
+    static Action* penance_on_party(PlayerbotAI* botAI) { return new CastPenanceOnPartyAction(botAI); }
+    static Action* hymn_of_hope(PlayerbotAI* botAI) { return new CastHymnOfHopeAction(botAI); }
+    static Action* divine_hymn(PlayerbotAI* botAI) { return new CastDivineHymnAction(botAI); }
+    static Action* mind_sear(PlayerbotAI* botAI) { return new CastMindSearAction(botAI); }
+    static Action* guardian_spirit_on_party(PlayerbotAI* botAI) { return new CastGuardianSpiritOnPartyAction(botAI); }
 };
 
 SharedNamedObjectContextList<Strategy> PriestAiObjectContext::sharedStrategyContexts;

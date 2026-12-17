@@ -15,7 +15,6 @@ public:
     {
         creators["sanctity aura"] = &sanctity_aura;
         creators["retribution aura"] = &retribution_aura;
-        creators["blessing of might"] = &blessing_of_might;
         creators["repentance"] = &repentance;
         creators["repentance on enemy healer"] = &repentance_on_enemy_healer;
         creators["repentance on snare target"] = &repentance_on_snare_target;
@@ -23,16 +22,6 @@ public:
     }
 
 private:
-    static ActionNode* blessing_of_might([[maybe_unused]] PlayerbotAI* botAI)
-    {
-        return new ActionNode(
-            "blessing of might",
-            /*P*/ {},
-            /*A*/ { NextAction("blessing of kings") },
-            /*C*/ {}
-        );
-    }
-
     static ActionNode* repentance([[maybe_unused]] PlayerbotAI* botAI)
     {
         return new ActionNode(
@@ -162,24 +151,6 @@ void DpsPaladinStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
             "enemy out of melee",
             {
                 NextAction("reach melee", ACTION_HIGH + 1)
-            }
-        )
-    );
-    // Repentance had three registered triggers and three registered actions but no
-    // TriggerNode joined them, so a paladin never cast its only cast-time CC.
-    triggers.push_back(
-        new TriggerNode(
-            "repentance on enemy healer",
-            {
-                NextAction("repentance on enemy healer", ACTION_HIGH + 6)
-            }
-        )
-    );
-    triggers.push_back(
-        new TriggerNode(
-            "repentance on snare target",
-            {
-                NextAction("repentance on snare target", ACTION_HIGH + 5)
             }
         )
     );

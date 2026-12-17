@@ -4,8 +4,9 @@
  * or (at your option) any later version.
  */
 
-#include "BattleGroundTactics.h"
 #include "ChooseTargetActions.h"
+
+#include "Battleground.h"
 #include "ChooseRpgTargetAction.h"
 #include "Event.h"
 #include "LootObjectStack.h"
@@ -13,6 +14,7 @@
 #include "Playerbots.h"
 #include "PossibleRpgTargetsValue.h"
 #include "PvpTriggers.h"
+#include "PvpValues.h"
 #include "RtiTargetValue.h"
 #include "ServerFacade.h"
 
@@ -27,8 +29,20 @@ bool AttackEnemyPlayerAction::isUseful()
 bool AttackEnemyFlagCarrierAction::isUseful()
 {
     Unit* target = context->GetValue<Unit*>("enemy flag carrier")->Get();
-    return target && ServerFacade::instance().IsDistanceLessOrEqualThan(ServerFacade::instance().GetDistance2d(bot, target), 100.0f) &&
-           PlayerHasFlag::IsCapturingFlag(bot);
+    Battleground* bg = bot->GetBattleground();
+    if (bg && bg->GetBgTypeID(true) == BATTLEGROUND_WS)
+    {
+        if (botAI->GetState() == BOT_STATE_COMBAT && AI_VALUE(Unit*, "current target") == target)
+            return false;
+        // A queued action can outlive the trigger that selected the carrier.
+        return CanRespondToWsgCarrier(botAI, target);
+    }
+
+    if (!target || !ServerFacade::instance().IsDistanceLessOrEqualThan(
+                       ServerFacade::instance().GetDistance2d(bot, target), 100.0f))
+        return false;
+
+    return PlayerHasFlag::IsCapturingFlag(bot);
 }
 
 bool AggressiveTargetAction::isUseful()
@@ -202,21 +216,6 @@ bool AttackRtiTargetAction::isUseful()
 {
     if (botAI->ContainsStrategy(STRATEGY_TYPE_HEAL))
         return false;
-
-    // Arena bots pulled the instant the round went live. Both teams start in
-    // sight of each other, so "rti target" resolves an enemy straight away and
-    // the nine bots on the field simply brawl - the match is over before a real
-    // player has landed. GetStartTime() is the ms elapsed since
-    // StartBattleground() zeroed it, so hold the pull for the first
-    // ARENA_GATHER_DELAY_MS of the round.
-    if (bot->InArena())
-    {
-        if (Battleground* bg = bot->GetBattleground())
-        {
-            if (bg->GetStatus() == STATUS_IN_PROGRESS && bg->GetStartTime() < ARENA_GATHER_DELAY_MS)
-                return false;
-        }
-    }
 
     return true;
 }

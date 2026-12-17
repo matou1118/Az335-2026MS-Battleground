@@ -505,10 +505,28 @@ void Pet::SavePetToDB(PetSaveMode mode)
     if (!GetOwnerGUID().IsPlayer())
         return;
 
-    // dont allow to save pet when it is loaded, possibly bugs action bar!, save only fully controlled creature
+    // save only fully controlled creature
     Player* owner = GetOwner()->ToPlayer();
-    if (!owner || m_loading || !GetEntry() || !isControlled())
+    if (!owner || !GetEntry() || !isControlled())
         return;
+
+    // Spells and auras are not loaded yet and saving them would wipe the stored ones,
+    // but the caller still updates the pet stable, so a slot change or deletion must reach the DB.
+    if (m_loading)
+    {
+        if (mode == PET_SAVE_AS_DELETED)
+            DeleteFromDB(m_charmInfo->GetPetNumber());
+        else if (mode > PET_SAVE_AS_CURRENT)
+        {
+            CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_UPD_CHAR_PET_SLOT_BY_ID);
+            stmt->SetData(0, uint8(mode));
+            stmt->SetData(1, GetOwnerGUID().GetCounter());
+            stmt->SetData(2, m_charmInfo->GetPetNumber());
+            CharacterDatabase.Execute(stmt);
+        }
+
+        return;
+    }
 
     // not save pet as current if another pet temporary unsummoned
     if (mode == PET_SAVE_AS_CURRENT && owner->GetTemporaryUnsummonedPetNumber() &&
@@ -555,6 +573,16 @@ void Pet::SavePetToDB(PetSaveMode mode)
             stmt->SetData(0, ownerLowGUID);
             stmt->SetData(1, uint8(PET_SAVE_AS_CURRENT));
             stmt->SetData(2, uint8(PET_SAVE_LAST_STABLE_SLOT));
+            trans->Append(stmt);
+        }
+        // other pets keep their rows when unsummoned, so only move them out of the current slot
+        else if (mode == PET_SAVE_AS_CURRENT)
+        {
+            stmt = CharacterDatabase.GetPreparedStatement(CHAR_UPD_CHAR_PET_SLOT_BY_SLOT_EXCLUDE_ID);
+            stmt->SetData(0, uint8(PET_SAVE_NOT_IN_SLOT));
+            stmt->SetData(1, ownerLowGUID);
+            stmt->SetData(2, uint8(PET_SAVE_AS_CURRENT));
+            stmt->SetData(3, m_charmInfo->GetPetNumber());
             trans->Append(stmt);
         }
 
@@ -1419,8 +1447,8 @@ bool Guardian::InitStatsForLevel(uint8 petlevel)
                 if (aur->GetEffect(0))
                     aur->GetEffect(0)->SetAmount(-aurEff->GetSpellInfo()->Effects[EFFECT_2].CalcValue());
 
-        // Added to perm ghoul by default
-        if (!IsPet())
+        // only the permanent ghoul is a pet
+        if (IsPet())
         {
             AddAura(SPELL_DK_PET_SCALING_01, this);
             AddAura(SPELL_DK_PET_SCALING_02, this);
@@ -1810,7 +1838,7 @@ bool Pet::addSpell(uint32 spellId, ActiveStates active /*= ACT_DECIDE*/, PetSpel
     if (active == ACT_DECIDE)                               // active was not used before, so we save it's autocast/passive state here
     {
         if (spellInfo->IsAutocastable())
-            newspell.active = ACT_DISABLED;
+            newspell.active = ACT_ENABLED;
         else
             newspell.active = ACT_PASSIVE;
     }
@@ -1872,7 +1900,7 @@ bool Pet::addSpell(uint32 spellId, ActiveStates active /*= ACT_DECIDE*/, PetSpel
     if (spellInfo->IsPassive())
         CastSpell(this, spellId, true);
     else
-        m_charmInfo->AddSpellToActionBar(spellInfo);
+        m_charmInfo->AddSpellToActionBar(spellInfo, newspell.active);
 
     // unapply aura stats if dont meet requirements
     if (Aura* aura = GetAura(spellId))
@@ -2222,13 +2250,11 @@ void Pet::InitTalentForLevel()
     if (!owner || !owner->IsPlayer())
         return;
 
-    // Never auto-wipe learned pet talents. This runs on every load and on every pet level
-    // sync, and any wipe here is written back to the DB by the next save - on this server
-    // that silently destroyed players' pet talent setups (talents "would not stick").
-    // A temporary budget dip (level sync / spec change) simply clamps the free points.
-    // Manual refunds still work through Player::ResetPetTalents() and the pet trainer gossip.
-    int32 freePoints = int32(talentPointsForLevel) - int32(m_usedTalentCount);
-    SetFreeTalentPoints(freePoints > 0 ? uint32(freePoints) : 0);
+    // Reset talents in case low level (on level down) or wrong points for level (hunter can unlearn TP increase talent)
+    if (talentPointsForLevel == 0 || m_usedTalentCount > talentPointsForLevel)
+        resetTalents(); // Remove all talent points
+
+    SetFreeTalentPoints(talentPointsForLevel - m_usedTalentCount);
 
     if (!m_loading)
         owner->ToPlayer()->SendTalentsInfoData(true);
@@ -2412,7 +2438,7 @@ void Pet::SynchronizeLevelWithOwner()
     }
 }
 
-void Pet::SetDisplayId(uint32 modelId, float displayScale /*= 1.f*/)
+void Pet::SetDisplayId(uint32 modelId, std::optional<float> displayScale /*= {}*/)
 {
     Guardian::SetDisplayId(modelId, displayScale);
 
@@ -2449,22 +2475,6 @@ void Pet::ClearCastWhenWillAvailable()
     m_tempoldTarget = ObjectGuid::Empty;
 }
 
-void Pet::RemoveSpellCooldown(uint32 spell_id, bool update /* = false */)
-{
-    m_CreatureSpellCooldowns.erase(spell_id);
-
-    if (update)
-    {
-        if (Player* playerOwner = GetCharmerOrOwnerPlayerOrPlayerItself())
-        {
-            WorldPacket data(SMSG_CLEAR_COOLDOWN, 4 + 8);
-            data << uint32(spell_id);
-            data << GetGUID();
-            playerOwner->SendDirectMessage(&data);
-        }
-    }
-}
-
 void Pet::FillPetInfo(PetStable::PetInfo* petInfo) const
 {
     petInfo->PetNumber = m_charmInfo->GetPetNumber();
@@ -2487,57 +2497,6 @@ void Pet::FillPetInfo(PetStable::PetInfo* petInfo) const
 Player* Pet::GetOwner() const
 {
     return m_owner;
-}
-
-float Pet::GetNativeObjectScale() const
-{
-    uint8 ctFamily = GetCreatureTemplate()->family;
-
-    CreatureFamilyEntry const* creatureFamily = sCreatureFamilyStore.LookupEntry(ctFamily);
-    if (creatureFamily && creatureFamily->minScale > 0.0f && getPetType() & HUNTER_PET)
-    {
-        float minScaleLevel = creatureFamily->minScaleLevel;
-        uint8 level = GetLevel();
-
-        float minLevelScaleMod = level >= minScaleLevel ? (level / minScaleLevel) : 0.0f;
-        float maxScaleMod = creatureFamily->maxScaleLevel - minScaleLevel;
-
-        if (minLevelScaleMod > maxScaleMod)
-            minLevelScaleMod = maxScaleMod;
-
-        float scaleMod = creatureFamily->maxScaleLevel != minScaleLevel ? minLevelScaleMod / maxScaleMod : 0.f;
-
-        float maxScale = creatureFamily->maxScale;
-
-        // override maxScale
-        switch (ctFamily)
-        {
-            case CREATURE_FAMILY_CHIMAERA:
-            case CREATURE_FAMILY_CORE_HOUND:
-            case CREATURE_FAMILY_CRAB:
-            case CREATURE_FAMILY_DEVILSAUR:
-            case CREATURE_FAMILY_NETHER_RAY:
-            case CREATURE_FAMILY_RHINO:
-            case CREATURE_FAMILY_SPIDER:
-            case CREATURE_FAMILY_TURTLE:
-            case CREATURE_FAMILY_WARP_STALKER:
-            case CREATURE_FAMILY_WASP:
-            case CREATURE_FAMILY_WIND_SERPENT:
-                maxScale = 1.0f;
-                break;
-            default:
-                break;
-        }
-
-        float scale = (maxScale - creatureFamily->minScale) * scaleMod + creatureFamily->minScale;
-
-        scale = std::min(scale, maxScale);
-
-        return scale;
-    }
-
-    // take value for non-hunter pets from DB
-    return Guardian::GetNativeObjectScale();
 }
 
 std::string Pet::GenerateActionBarData() const

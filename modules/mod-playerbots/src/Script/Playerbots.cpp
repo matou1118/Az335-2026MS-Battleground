@@ -5,7 +5,6 @@
  */
 
 #include "Playerbots.h"
-#include "Random.h"
 #include "BattleGroundTactics.h"
 #include "BattlefieldScript.h"
 #include "Channel.h"
@@ -17,6 +16,7 @@
 #include "PlayerbotsDatabase.h"
 #include <mysqld_error.h>
 #include "AllMapScript.h"
+#include "GatherNodeMgr.h"
 #include "GlobalScript.h"
 #include "GuildTaskMgr.h"
 #include "PlayerScript.h"
@@ -154,14 +154,14 @@ public:
             // license especially if you are distributing a repack or hosting a public server
             // e.g. you can replace the URL with your own repository,
             // but it should be publicly accessible and include all modifications you've made
-            if (sPlayerbotAIConfig.enabled)
+            if (sPlayerbotAIConfig.Enabled)
             {
                 ChatHandler(player->GetSession()).SendSysMessage(
                     "|cff00ff00This server runs with |cff00ccffmod-playerbots|r "
                     "|cffcccccchttps://github.com/mod-playerbots/mod-playerbots|r");
             }
 
-            if (sPlayerbotAIConfig.enabled || sPlayerbotAIConfig.randomBotAutologin)
+            if (sPlayerbotAIConfig.Enabled || sPlayerbotAIConfig.RandomBotAutologin)
             {
                 std::string maxAllowedBotCount = std::to_string(sRandomPlayerbotMgr.GetMaxAllowedBotCount());
 
@@ -214,8 +214,8 @@ public:
             return true;
 
         // If this is a SelfBot, do nothing
-        PlayerbotAI* ai = GET_PLAYERBOT_AI(player);
-        if (!ai || IsSelfBot(player))
+        PlayerbotAI* botAI = GET_PLAYERBOT_AI(player);
+        if (!botAI || IsSelfBot(player))
             return true;
 
         // Cross-map bot teleport: defer visibility reference cleanup.
@@ -262,9 +262,9 @@ public:
 
     using PlayerScript::OnPlayerCanUseChat;  // keep the base overloads visible
 
-    bool OnPlayerCanUseChat(Player* player, uint32 type, uint32 /*lang*/, std::string& msg, Player* receiver) override
+    bool OnPlayerCanUseChat(Player* player, uint32 type, uint32 lang, std::string& msg, Player* receiver) override
     {
-        if (type != CHAT_MSG_WHISPER)
+        if (type != CHAT_MSG_WHISPER || lang == LANG_ADDON)
         {
             return true;
         }
@@ -287,8 +287,12 @@ public:
         return true;
     }
 
-    bool OnPlayerCanUseChat(Player* player, uint32 type, uint32 /*lang*/, std::string& msg, Group* group) override
+    bool OnPlayerCanUseChat(Player* player, uint32 type, uint32 lang, std::string& msg, Group* group) override
     {
+        // Addon traffic (DBM, Carbonite, ...) is no bot command; its text used to trigger item commands like trade.
+        if (lang == LANG_ADDON)
+            return true;
+
         for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
         {
             Player* const member = itr->GetSource();
@@ -307,9 +311,9 @@ public:
         return true;
     }
 
-    bool OnPlayerCanUseChat(Player* player, uint32 type, uint32 /*lang*/, std::string& msg, Guild* /*guild*/) override
+    bool OnPlayerCanUseChat(Player* player, uint32 type, uint32 lang, std::string& msg, Guild* /*guild*/) override
     {
-        if (type != CHAT_MSG_GUILD)
+        if (type != CHAT_MSG_GUILD || lang == LANG_ADDON)
             return true;
 
         PlayerbotMgr* playerbotMgr = PlayerbotsMgr::instance().GetPlayerbotMgr(player);
@@ -359,7 +363,7 @@ public:
     void OnPlayerGiveXP(Player* player, uint32& amount, Unit* /*victim*/, uint8 /*xpSource*/) override
     {
         // early return
-        if (sPlayerbotAIConfig.randomBotXPRate == 1.0 || !player)
+        if (sPlayerbotAIConfig.RandomBotXPRate == 1.0 || !player)
             return;
 
         // no XP multiplier, when player is no bot.
@@ -381,7 +385,7 @@ public:
         }
 
         // otherwise apply bot XP multiplier.
-        amount = static_cast<uint32>(std::round(static_cast<float>(amount) * sPlayerbotAIConfig.randomBotXPRate));
+        amount = static_cast<uint32>(std::round(static_cast<float>(amount) * sPlayerbotAIConfig.RandomBotXPRate));
     }
 };
 
@@ -532,6 +536,9 @@ public:
         PlayerbotSpellRepository::Instance().Initialize();
         CheckMountStateAction::LoadPreferredMounts();
 
+        LOG_INFO("server.loading", "Loading gather node index...");
+        GatherNodeMgr::instance().Load();
+
         LOG_INFO("server.loading", "Playerbots World Thread Processor initialized");
     }
 
@@ -552,24 +559,6 @@ public:
     }
 };
 
-// AV used to be hard-coded to a single strategy, so every match played out the same way.
-// Roll a fresh one per team and per match instead (still mostly the traditional push).
-static uint8 RollAVStrategy()
-{
-    // Five playbooks, rolled per team and per match, so AV is not the same battle every time.
-    // Weights live on these five lines - 40/25/15/12/8 to start with.
-    uint32 roll = urand(0, 99);
-    if (roll < 40)
-        return AV_STRATEGY_BALANCED;   // split the line, sneak the undefended tower, general last
-    if (roll < 65)
-        return AV_STRATEGY_SIEGE;      // classic: graveyard + gate tower, kill the captain, then base
-    if (roll < 80)
-        return AV_STRATEGY_TOWERS;     // seven towers first, one bot on graveyards
-    if (roll < 92)
-        return AV_STRATEGY_OFFENSIVE;  // rush the general
-    return AV_STRATEGY_DEFENSIVE;      // hold the line
-}
-
 class PlayerBotsBGScript : public BGScript
 {
 public:
@@ -578,7 +567,6 @@ public:
     void OnBattlegroundStart(Battleground* bg) override
     {
         BGStrategyData data;
-
         BattlegroundTypeId bgType = bg->GetBgTypeID();
         if (bgType == BATTLEGROUND_RB)  // a random-queue game: the rolled map
             bgType = bg->GetBgTypeID(true);
@@ -586,30 +574,32 @@ public:
         switch (bgType)
         {
             case BATTLEGROUND_WS:
-                data.allianceStrategy = urand(0, WS_STRATEGY_MAX - 1);
-                data.hordeStrategy = urand(0, WS_STRATEGY_MAX - 1);
+                data.allianceStrategy = WS_STRATEGY_OFFENSIVE;
+                data.hordeStrategy = WS_STRATEGY_OFFENSIVE;
                 break;
             case BATTLEGROUND_AB:
-                data.allianceStrategy = urand(0, AB_STRATEGY_MAX - 1);
-                data.hordeStrategy = urand(0, AB_STRATEGY_MAX - 1);
+                data.allianceStrategy = AB_STRATEGY_BALANCED;
+                data.hordeStrategy = AB_STRATEGY_BALANCED;
                 break;
             case BATTLEGROUND_AV:
-                // Fresh roll per team and per match so AV is not the same battle every time.
-                data.allianceStrategy = RollAVStrategy();
-                data.hordeStrategy = RollAVStrategy();
+                data.allianceStrategy = AV_STRATEGY_BALANCED;
+                data.hordeStrategy = AV_STRATEGY_BALANCED;
                 break;
             case BATTLEGROUND_EY:
-                data.allianceStrategy = urand(0, EY_STRATEGY_MAX - 1);
-                data.hordeStrategy = urand(0, EY_STRATEGY_MAX - 1);
+                data.allianceStrategy = EY_STRATEGY_FLAG_FOCUS;
+                data.hordeStrategy = EY_STRATEGY_FLAG_FOCUS;
                 break;
             default:
                 break;
         }
 
-        bgStrategies[bg->GetInstanceID()] = data;
+        BGTactics::SetBotStrategies(bg->GetInstanceID(), data);
     }
 
-    void OnBattlegroundEnd(Battleground* bg, TeamId /*winnerTeam*/) override { bgStrategies.erase(bg->GetInstanceID()); }
+    void OnBattlegroundEnd(Battleground* bg, TeamId /*winnerTeam*/) override
+    {
+        BGTactics::ClearBotStrategies(bg->GetInstanceID());
+    }
 };
 
 // Workaround for missing InitEnabledHooksIfNeeded for new BattlefieldScript in ScriptMgr
@@ -621,8 +611,8 @@ public:
 
 void AddPlayerbotsSecureLoginScripts();
 void AddPlayerbotsSelfBotAfkScripts();
-
 void AddSC_MagtheridonBotScripts();
+void AddSC_SerpentshrineCavernBotScripts();
 void AddSC_TempestKeepBotScripts();
 void AddSC_HyjalBotScripts();
 void AddSC_IcecrownBotScripts();
@@ -646,6 +636,7 @@ void AddPlayerbotsScripts()
     AddPlayerbotsCommandscripts();
     PlayerBotsGuildValidationScript();
     AddSC_MagtheridonBotScripts();
+    AddSC_SerpentshrineCavernBotScripts();
     AddSC_TempestKeepBotScripts();
     AddSC_HyjalBotScripts();
     AddSC_IcecrownBotScripts();

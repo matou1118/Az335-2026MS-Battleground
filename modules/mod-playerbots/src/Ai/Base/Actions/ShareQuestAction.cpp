@@ -84,18 +84,17 @@ bool AutoShareQuestAction::Execute(Event /*event*/)
             if (player->GetDivider())
                 continue;
 
-            if (auto ai = GET_PLAYERBOT_AI(player))
+            if (auto botAI = GET_PLAYERBOT_AI(player))
             {
                 if (PAI_VALUE(uint8, "free quest log slots") < 15 || !urand(0,5))
                 {
                     WorldPacket packet(CMSG_PUSHQUESTTOPARTY, 20);
                     packet << logQuest;
-                    ai->HandleMasterIncomingPacket(packet);
+                    botAI->HandleMasterIncomingPacket(packet);
                 }
             }
-            // Real players are deliberately left out: pushing the quest to the party
-            // popped a share dialog on every human sharing a bot party (reported in AV).
-            // Bots still share with each other through the branch above.
+            else
+                partyNeedsQuest = true;
         }
 
         if (!partyNeedsQuest)

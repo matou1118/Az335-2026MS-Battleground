@@ -15,7 +15,6 @@ public:
         creators["mutilate"] = &mutilate;
         creators["envenom"] = &envenom;
         creators["backstab"] = &backstab;
-        creators["rupture"] = &rupture;
     }
 
 private:
@@ -46,15 +45,6 @@ private:
             /*C*/ {}
         );
     }
-    static ActionNode* rupture([[maybe_unused]] PlayerbotAI* botAI)
-    {
-        return new ActionNode(
-            "rupture",
-            /*P*/ {},
-            /*A*/ { NextAction("eviscerate") },
-            /*C*/ {}
-        );
-    }
 };
 
 AssassinationRogueStrategy::AssassinationRogueStrategy(PlayerbotAI* botAI)
@@ -74,26 +64,6 @@ void AssassinationRogueStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
 {
     GenericRogueStrategy::InitTriggers(triggers);
 
-    // 暗影之舞：CD 好即开（敏锐天赋，无天赋者 HasSpell 挡住），舞中 opener 链自动生效
-    triggers.push_back(
-        new TriggerNode(
-            "shadow dance",
-            {
-                NextAction("shadow dance", ACTION_HIGH + 8)
-            }
-        )
-    );
-
-    // NFU 预谋宏等价物：潜行中开怪前 +2 连击点，不破潜行，opener 直接带点进循环
-    triggers.push_back(
-        new TriggerNode(
-            "in stealth",
-            {
-                NextAction("premeditation", ACTION_HIGH + 8)
-            }
-        )
-    );
-
     triggers.push_back(
         new TriggerNode(
             "high energy available",
@@ -108,9 +78,7 @@ void AssassinationRogueStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
         new TriggerNode(
             "high energy available",
             {
-                NextAction("mutilate", ACTION_NORMAL + 3),
-                // 敏锐贼没有毁伤(mutilate 降级到 backstab)，低能量窗口由出血接管 builder
-                NextAction("hemorrhage", ACTION_NORMAL + 2)
+                NextAction("mutilate", ACTION_NORMAL + 3)
             }
         )
     );
@@ -157,83 +125,6 @@ void AssassinationRogueStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
             "expose armor",
             {
                 NextAction("expose armor", ACTION_HIGH + 3),
-            }
-        )
-    );
-
-    triggers.push_back(
-        new TriggerNode(
-            "medium threat",
-            {
-                NextAction("vanish", ACTION_HIGH),
-            }
-        )
-    );
-
-    triggers.push_back(
-        new TriggerNode(
-            "low health",
-            {
-                NextAction("evasion", ACTION_HIGH + 9),
-                NextAction("feint", ACTION_HIGH + 8)
-            }
-        )
-    );
-
-    triggers.push_back(
-        new TriggerNode(
-            "critical health",
-            {
-                NextAction("cloak of shadows", ACTION_HIGH + 7)
-            }
-        )
-    );
-
-    triggers.push_back(
-        new TriggerNode(
-            "kick",
-            {
-                NextAction("kick", ACTION_INTERRUPT + 2),
-            }
-        )
-    );
-
-    triggers.push_back(
-        new TriggerNode(
-            "kick on enemy healer",
-            {
-                NextAction("kick on enemy healer", ACTION_INTERRUPT + 1),
-            }
-        )
-    );
-
-    triggers.push_back(
-        new TriggerNode(
-            "medium aoe",
-            {
-                NextAction("fan of knives", ACTION_NORMAL + 5),
-            }
-        )
-    );
-
-    triggers.push_back(
-        new TriggerNode(
-            "low tank threat",
-            {
-                NextAction("tricks of the trade on main tank", ACTION_HIGH + 7),
-            }
-        )
-    );
-
-    triggers.push_back(
-        new TriggerNode(
-            "enemy out of melee",
-            {
-                NextAction("stealth", ACTION_HIGH + 3),
-                // 暗影步 30yd 瞬移到目标背后 +20%伤害：有天赋的敏锐贼优先于跑步
-                NextAction("shadowstep", ACTION_HIGH + 2.5),
-                NextAction("sprint", ACTION_HIGH + 2),
-                NextAction("reach melee", ACTION_HIGH + 1),
             }
         )
     );

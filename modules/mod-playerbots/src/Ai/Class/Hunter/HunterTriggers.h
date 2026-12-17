@@ -131,25 +131,6 @@ public:
     ConcussiveShotOnSnareTargetTrigger(PlayerbotAI* botAI) : SnareTargetTrigger(botAI, "concussive shot") {}
 };
 
-class ScatterShotInterruptSpellTrigger : public InterruptSpellTrigger
-{
-public:
-    ScatterShotInterruptSpellTrigger(PlayerbotAI* botAI) : InterruptSpellTrigger(botAI, "scatter shot") {}
-};
-
-class ScatterShotOnEnemyHealerTrigger : public InterruptEnemyHealerTrigger
-{
-public:
-    ScatterShotOnEnemyHealerTrigger(PlayerbotAI* botAI) : InterruptEnemyHealerTrigger(botAI, "scatter shot") {}
-};
-
-class SelfSnaredTrigger : public Trigger
-{
-public:
-    SelfSnaredTrigger(PlayerbotAI* botAI) : Trigger(botAI, "self snared") {}
-    bool IsActive() override;
-};
-
 class ScareBeastTrigger : public HasCcTargetTrigger
 {
 public:
@@ -205,22 +186,6 @@ class AutoShotTrigger : public Trigger
 {
 public:
     AutoShotTrigger(PlayerbotAI* botAI) : Trigger(botAI, "auto shot") {}
-};
-
-class SwitchToRangedTrigger : public Trigger
-{
-public:
-    SwitchToRangedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "switch to ranged") {}
-
-    bool IsActive() override;
-};
-
-class SwitchToMeleeTrigger : public Trigger
-{
-public:
-    SwitchToMeleeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "switch to melee") {}
-
-    bool IsActive() override;
 };
 
 class MisdirectionOnMainTankTrigger : public BuffOnMainTankTrigger

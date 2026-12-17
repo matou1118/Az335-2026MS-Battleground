@@ -18,16 +18,6 @@
 #include "Chat.h"
 #include "ALEEventMgr.h"
 #include "Log.h"
-#include <exception>
-// Provide boost::throw_exception implementation when BOOST_NO_EXCEPTIONS is defined
-// (happens when /EHsc is not set, causing Boost to declare it as user-defined)
-#if defined(BOOST_NO_EXCEPTIONS)
-#include <boost/assert/source_location.hpp>
-namespace boost {
-    BOOST_NORETURN void throw_exception(std::exception const& e) { throw e; }
-    BOOST_NORETURN void throw_exception(std::exception const& e, boost::source_location const&) { throw e; }
-}
-#endif
 #include "LuaEngine.h"
 #include "Pet.h"
 #include "Player.h"

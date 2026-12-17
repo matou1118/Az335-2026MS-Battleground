@@ -13,17 +13,9 @@
 
 bool EnemyTooCloseForSpellTrigger::IsActive()
 {
-    // Only casters/ranged care that an enemy is in their face; a melee bot standing
-    // at MIN_MELEE_REACH is exactly where it wants to be.
-    if (!PlayerbotAI::IsRanged(bot, true))
-        return false;
-
     Unit* target = AI_VALUE(Unit*, "current target");
-    // Dropped the "target->GetVictim() != bot" requirement: it made the trigger go
-    // false the moment an enemy focused the bot, so a mage just stood there and
-    // died instead of blinking/fleeing. Being focused is precisely when to kite.
-    return target && target->GetObjectSize() <= 10.0f &&
-           target->IsWithinCombatRange(bot, MIN_MELEE_REACH);
+    return target && (target->GetVictim() != bot || target->isFrozen() || target->HasRootAura()) &&
+           target->GetObjectSize() <= 10.0f && target->IsWithinCombatRange(bot, MIN_MELEE_REACH);
     //     Unit* target = AI_VALUE(Unit*, "current target");
     //     if (!target)
     //     {
@@ -51,10 +43,10 @@ bool EnemyTooCloseForSpellTrigger::IsActive()
     //         isRaid = true;
 
     // //    if (isBoss || isRaid)
-    // //        return ServerFacade::instance().IsDistanceLessThan(targetDistance, (sPlayerbotAIConfig.tooCloseDistance +
+    // //        return ServerFacade::instance().IsDistanceLessThan(targetDistance, (sPlayerbotAIConfig.TooCloseDistance +
     // combatReach) / 2);
 
-    //     return ServerFacade::instance().IsDistanceLessOrEqualThan(targetDistance, (sPlayerbotAIConfig.tooCloseDistance +
+    //     return ServerFacade::instance().IsDistanceLessOrEqualThan(targetDistance, (sPlayerbotAIConfig.TooCloseDistance +
     //     combatReach / 2));
 }
 
@@ -151,7 +143,7 @@ bool EnemyIsCloseTrigger::IsActive()
 {
     Unit* target = AI_VALUE(Unit*, "current target");
     return target && ServerFacade::instance().IsDistanceLessOrEqualThan(AI_VALUE2(float, "distance", "current target"),
-                                                              sPlayerbotAIConfig.tooCloseDistance);
+                                                              sPlayerbotAIConfig.TooCloseDistance);
 }
 
 bool EnemyWithinMeleeTrigger::IsActive()
@@ -184,7 +176,7 @@ EnemyOutOfSpellRangeTrigger::EnemyOutOfSpellRangeTrigger(PlayerbotAI* botAI)
 
 //     float combatReach = bot->GetCombatReach() + target->GetCombatReach();
 //     return target && (ServerFacade::instance().GetDistance2d(bot, target) > (distance + combatReach +
-//     sPlayerbotAIConfig.contactDistance) || !bot->IsWithinLOSInMap(target));
+//     sPlayerbotAIConfig.ContactDistance) || !bot->IsWithinLOSInMap(target));
 // }
 
 // bool EnemyOutOfMeleeTrigger::IsActive()
@@ -204,7 +196,7 @@ bool PartyMemberToHealOutOfSpellRangeTrigger::IsActive()
     if (!target)
         return false;
 
-    return target && (ServerFacade::instance().GetDistance2d(bot, target) > (distance + sPlayerbotAIConfig.contactDistance) ||
+    return target && (ServerFacade::instance().GetDistance2d(bot, target) > (distance + sPlayerbotAIConfig.ContactDistance) ||
                       !bot->IsWithinLOSInMap(target));
 }
 

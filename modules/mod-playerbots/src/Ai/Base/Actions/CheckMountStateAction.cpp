@@ -84,19 +84,6 @@ bool CheckMountStateAction::Execute(Event /*event*/)
     }
     ClearStaleFlightFlags();
 
-    // BGs are ground-mount only (GetMountType forces 0 in BG), but a flyer aura or
-    // flight movement flags can ride in through the BG teleport: ClearStaleFlightFlags
-    // early-returns while a fly aura lives, so nothing cleans it and the bot glides
-    // over the ridge straight into the enemy base. Strip on entry; re-mount picks a
-    // ground mount next tick.
-    if (bot->InBattleground() &&
-        (bot->HasIncreaseMountedFlightSpeedAura() ||
-         bot->HasUnitMovementFlag(MOVEMENTFLAG_FLYING | MOVEMENTFLAG_DISABLE_GRAVITY)))
-    {
-        Dismount();
-        return true;
-    }
-
     // Determine if there are no attackers
     bool noAttackers = !AI_VALUE2(bool, "combat", "self target") || !AI_VALUE(uint8, "attacker count");
     bool enemy = AI_VALUE(Unit*, "enemy player target");
@@ -118,18 +105,6 @@ bool CheckMountStateAction::Execute(Event /*event*/)
     else
     {
         shouldMount = true;
-    }
-
-    // Being attacked forces a dismount even without a locked target. Otherwise the
-    // bot deadlocks: no current target -> stays mounted -> cannot cast or auto-attack
-    // -> never acquires a target -> stands mounted taking damage until it dies.
-    // Cannot gate on !noAttackers here: "attacker count" reads the threat table and
-    // AC keeps no threat between players, so a PvP attacker never registers - use
-    // raw IsInCombat (covers PvE threat too). Flying excluded: midair dismount = fall.
-    if (bot->IsInCombat() && !bot->IsFlying())
-    {
-        shouldDismount = true;
-        shouldMount = false;
     }
 
     // If should dismount, or master (if any) is no longer in travel form, yet bot still is, remove the shapeshifts
@@ -212,11 +187,16 @@ bool CheckMountStateAction::isUseful()
         return false;
 
     // Not useful when level lower than minimum required
-    if (bot->GetLevel() < sPlayerbotAIConfig.useGroundMountAtMinLevel)
+    if (bot->GetLevel() < sPlayerbotAIConfig.UseGroundMountAtMinLevel)
         return false;
 
     // Allow mounting while transformed only if the form allows it
     if (bot->HasAuraType(SPELL_AURA_TRANSFORM) && bot->IsInDisallowedMountForm())
+        return false;
+
+    // Mount attempts stop movement, including active jumps.
+    if (bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == EFFECT_MOTION_TYPE && bot->movespline &&
+        !bot->movespline->Finalized())
         return false;
 
     // BG Logic
@@ -482,7 +462,7 @@ float CheckMountStateAction::CalculateDismountDistance() const
     // Warrior bots should dismount far enough to charge (because it's important for generating some initial rage),
     // a real player would be riding toward enemy mashing the charge key but the bots won't cast charge while mounted.
     bool isMelee = PlayerbotAI::IsMelee(bot);
-    float dismountDistance = isMelee ? sPlayerbotAIConfig.meleeDistance + 2.0f : sPlayerbotAIConfig.spellDistance + 2.0f;
+    float dismountDistance = isMelee ? sPlayerbotAIConfig.MeleeDistance + 2.0f : sPlayerbotAIConfig.SpellDistance + 2.0f;
     return bot->getClass() == CLASS_WARRIOR ? std::max(18.0f, dismountDistance) : dismountDistance;
 }
 
@@ -493,7 +473,7 @@ float CheckMountStateAction::CalculateMountDistance() const
     // seconds:
     // 21 / 7  =  21 / 14 + 1.5  =  3   (7 = dismounted speed  14 = epic-mount speed  1.5 = mount-spell cast time)
     bool isMelee = PlayerbotAI::IsMelee(bot);
-    float baseDistance = isMelee ? sPlayerbotAIConfig.meleeDistance + 10.0f : sPlayerbotAIConfig.spellDistance + 10.0f;
+    float baseDistance = isMelee ? sPlayerbotAIConfig.MeleeDistance + 10.0f : sPlayerbotAIConfig.SpellDistance + 10.0f;
     return std::max(21.0f, baseDistance);
 }
 
@@ -540,7 +520,7 @@ int32 CheckMountStateAction::CalculateMasterMountSpeed(Player* master) const
     int32 ridingSkill = bot->GetPureSkillValue(SKILL_RIDING);
     int32 botLevel = bot->GetLevel();
 
-    if (ridingSkill <= 75 && botLevel < static_cast<int32>(sPlayerbotAIConfig.useFastGroundMountAtMinLevel))
+    if (ridingSkill <= 75 && botLevel < static_cast<int32>(sPlayerbotAIConfig.UseFastGroundMountAtMinLevel))
         return 59;
 
     // check if bot has master and if master is self
@@ -576,12 +556,6 @@ int32 CheckMountStateAction::CalculateMasterMountSpeed(Player* master) const
 uint32 CheckMountStateAction::GetMountType(Player* master) const
 {
     bool const noRealMaster = (!master || master == bot);
-
-    // BGs are ground-mount only: without this the master branch below copies the
-    // master's flyer (or flight form) straight into the BG and the bot glides over
-    // the ridges into the enemy base.
-    if (bot->InBattleground())
-        return 0;
 
     if (noRealMaster)
         return (!bot->InBattleground() && BotCanUseFlyingMount(bot)) ? 1 : 0;

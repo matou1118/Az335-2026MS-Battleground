@@ -1,7 +1,7 @@
 # 第三方组件与授权声明 / NOTICE
 
 **码头哥 2026 MS 战场版 (Matou 2026 MS Battleground Edition)**
-版本 2026.10 · 发布日期 2026-10-10
+版本 2026.12 · 更新日期 2026-12-02
 
 ---
 
@@ -12,10 +12,10 @@
 
 | 组件 | 仓库 | 基线提交 |
 |---|---|---|
-| AzerothCore (fork) | `https://github.com/mod-playerbots/azerothcore-wotlk.git` | `2a2211cd8f3d157da432ec0175ddd4b8a191931f` |
-| mod-playerbots | `https://github.com/mod-playerbots/mod-playerbots.git` | `037c01418b5d01506917a3db9b44fd56ac5f965c` |
+| AzerothCore (fork) | `https://github.com/mod-playerbots/azerothcore-wotlk.git` | `45aabaa60ce2ec7f545a01ca5f5cc85ebcc958b8` |
+| mod-playerbots | `https://github.com/mod-playerbots/mod-playerbots.git` | `405f81196161017eebae3ee7a612d786a3ed2a9d` |
 
-基线提交日期：2026-10-09 / 2026-10-02
+基线提交日期：2026-11-30 / 2026-11-05
 
 ---
 
@@ -28,17 +28,14 @@
 |---|---|---|
 | mod-playerbots | mod-playerbots/mod-playerbots | **GPLv2** |
 | mod-ale | mod-playerbots/azerothcore-wotlk | **GPLv3** |
-| mod-challenge-modes | mod-playerbots/azerothcore-wotlk | 随核心 GPLv2 |
-| mod-improved-bank | mod-playerbots/azerothcore-wotlk | 随核心 GPLv2 |
-| mod-item-upgrade | mod-playerbots/azerothcore-wotlk | 随核心 GPLv2 |
-| mod-npc-beastmaster | mod-playerbots/azerothcore-wotlk | 随核心 GPLv2 |
-| mod-player-bot-level-brackets | mod-playerbots/azerothcore-wotlk | 随核心 GPLv2 |
-| mod-random-enchants | mod-playerbots/azerothcore-wotlk | 随核心 GPLv2 |
 | mod-ah-bot | azerothcore/mod-ah-bot | 随核心 GPLv2 |
 | mod-autobalance | azerothcore/mod-autobalance | 随核心 GPLv2 |
 | mod-transmog | azerothcore/mod-transmog | **AGPLv3** |
-| mod-dungeon-clear | jrad7/mod-dungeon-clear | 见其 LICENSE |
 | mod-individual-progression | ZhengPeiRu21/mod-individual-progression | **MIT** |
+
+> 2026-12 上游更新起，旧版中的 `mod-challenge-modes`、`mod-dungeon-clear`、`mod-improved-bank`、
+> `mod-item-upgrade`、`mod-npc-beastmaster`、`mod-player-bot-level-brackets`、`mod-random-enchants`
+> 已从源码树移除并停用。
 
 ### 授权兼容性提示
 

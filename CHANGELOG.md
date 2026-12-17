@@ -5,6 +5,26 @@
 
 ---
 
+## v2026.12 — 2026-12-02
+
+上游基线更新 + 模块精简。
+
+### 上游基线
+- AzerothCore (Playerbot): `2a2211cd` (2026-10-09) → `45aabaa6` (2026-11-30)
+- mod-playerbots: `037c0141` (2026-10-02) → `405f8119` (2026-11-05)
+- 已按新上游重新移植核心补丁（10 文件 / +44 −14）与 mod-playerbots 补丁（23 文件 / +633 −47），并完成编译、数据库更新与启动验证。
+
+### 模块调整
+- 启用 6 个模块：mod-playerbots、mod-ale、mod-ah-bot、mod-autobalance、mod-transmog、mod-individual-progression
+- 停用并从源码树移除 7 个旧模块：mod-challenge-modes、mod-dungeon-clear、mod-improved-bank、mod-item-upgrade、mod-npc-beastmaster、mod-player-bot-level-brackets、mod-random-enchants
+
+### 修复
+- `Player::ResummonPetTemporaryUnSummonedIfAny`：允许非召唤法术获得的宠物（`GetLastPetSpell() == 0`）在跨地图后重新召唤，避免战士、圣骑士等职业的驯服宠物在切换地图后丢失。
+- `RandomPlayerbotMgr::UpdateAIInternal`：战场队列检查间隔由 35 秒缩短至 5 秒，玩家排队后机器人更快响应。
+- mod-ah_bot：`auctionhousebot_professionItems.sql` 改为幂等空操作，避免 CREATE TABLE 导致数据库更新中断。
+
+---
+
 ## v2026.10.1 — 2026-10-18
 
 战场战术升级 + 上游精选回搬 + 机器人上下线规则。
